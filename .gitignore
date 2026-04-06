@@ -1,0 +1,8 @@
+node_modules/
+mysql_data/
+sql-data/
+chroma_data/
+chroma-data/
+ollama_data/
+open-webui_data/
+.env

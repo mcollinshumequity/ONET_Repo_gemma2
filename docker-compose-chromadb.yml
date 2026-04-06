@@ -1,0 +1,40 @@
+services:
+  db:
+    image: mysql:8.4
+    command: --mysql-native-password=ON
+    environment:
+      - MYSQL_ROOT_PASSWORD=P@ssW0rd!
+      - MYSQL_DATABASE=reverse_rooty
+    ports:
+      - "3308:3306"
+    volumes:
+      - ./sql-data:/docker-entrypoint-initdb.d
+      - ./mysql_data:/var/lib/mysql
+    networks:
+      - reverse_rooty_network
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama_node
+    ports:
+      - "11434:11434"
+    volumes:
+      - ./ollama_data:/root/.ollama
+    networks:
+      - reverse_rooty_network
+
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: chromadb_server
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+    networks:
+      - reverse_rooty_network
+
+networks:
+  reverse_rooty_network:
+    driver: bridge
