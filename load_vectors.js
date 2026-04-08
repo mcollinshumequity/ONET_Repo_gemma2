@@ -8,70 +8,63 @@ const mysql = require('mysql2/promise');
 require('dotenv').config();
 
 async function main() {
-    // 1. Initialize Clients - Using the mapped ports from your docker-compose
-    const client = new ChromaClient({
-        host: "localhost",
-        port: 8001 // Matches your chromadb ports: "8001:8000"
-    });
-
-    const ollama = new Ollama({
-        host: 'http://localhost:11434' // Matches your ollama ports: "11434:11434"
-    });
+    const client = new ChromaClient({ host: "localhost", port: 8001 });
+    const ollama = new Ollama({ host: 'http://localhost:11434' });
 
     try {
-        console.log("--- 🏁 Initialization ---");
+        console.log("--- 🏁 Starting ETL Sync ---");
 
-        const hb = await client.heartbeat();
-        console.log("✅ ChromaDB is Awake:", hb);
-
+        // Use a dummy embedding function to satisfy the SDK since we provide our own
         const collection = await client.getOrCreateCollection({
             name: "onet_occupations",
             embeddingFunction: { generate: async () => [] }
         });
 
-        // 2. Connect to MySQL
         const db = await mysql.createConnection({
             host: '127.0.0.1',
-            port: 3308, // CRITICAL: Matches your db ports: "3308:3306"
+            port: 3308,
             user: 'root',
             password: process.env.MYSQL_ROOT_PASSWORD || 'P@ssW0rd!',
             database: 'reverse_rooty'
         });
 
-        console.log("--- 🟢 Connected to MySQL ---");
+        console.log("--- 🟢 MySQL & ChromaDB Linked ---");
 
-        // ... rest of your loop logic remains the same ...
         const [rows] = await db.execute('SELECT onetsoc_code, title, description FROM occupation_data');
 
         for (const row of rows) {
-            console.log(`\n🤖 Processing: ${row.title}...`);
+            process.stdout.write(`🤖 Syncing: ${row.onetsoc_code} | ${row.title}... `);
 
             try {
-                // Step A: Summarize with Llama3
+                // Step A: One-sentence summary
                 const summaryRes = await ollama.chat({
-                    model: 'gemma2:2b', // Much lighter on your 7.6GB RAM
+                    model: 'gemma2:2b',
                     messages: [{
                         role: 'user',
-                        content: `Summarize this job in one clear sentence: ${row.description}`
+                        content: `Summarize this job in one professional sentence: ${row.description}`
                     }],
                 });
                 const summary = summaryRes.message.content.trim();
 
-                // Step B: Vectorize with Nomic
+                // Step B: Vectorize
                 const embedRes = await ollama.embeddings({
                     model: 'nomic-embed-text:latest',
-                    prompt: `Job: ${row.title}. Summary: ${summary}`
+                    prompt: `search_document: Job: ${row.title}. Summary: ${summary}`
                 });
 
-                // Step C: Sync to ChromaDB
-                await collection.add({
+                // Step C: Sync to ChromaDB using the SOC code as the ID
+                await collection.upsert({ // Upsert prevents duplicates if you run this twice
                     ids: [row.onetsoc_code],
                     embeddings: [embedRes.embedding],
-                    metadatas: [{ title: row.title }],
-                    documents: [summary]
+                    metadatas: [{
+                        title: row.title,
+                        source: "O*NET 2026",
+                        onetsoc_code: row.onetsoc_code
+                    }],
+                    documents: [row.description] // Storing full description for better RAG context
                 });
 
-                // Step D: Update MySQL
+                // Step D: Update MySQL (Keep your record of the AI summary)
                 await db.execute(
                     `INSERT INTO rooty_occupations (onetsoc_code, title, description, ai_summary) 
                      VALUES (?, ?, ?, ?) 
@@ -79,17 +72,17 @@ async function main() {
                     [row.onetsoc_code, row.title, row.description, summary, summary]
                 );
 
-                console.log(`✅ Fully Synced: ${row.title}`);
+                console.log(`✅`);
             } catch (err) {
-                console.error(`❌ Failed ${row.title}:`, err.message);
+                console.log(`❌\n Error: ${err.message}`);
             }
         }
 
-        console.log("\n--- 🚀 ETL Complete ---");
+        console.log("\n--- 🚀 ETL Complete: Database is now searchable by ID ---");
         await db.end();
 
     } catch (err) {
-        console.error("Critical Error:", err.message);
+        console.error("Critical Failure:", err.message);
     }
 }
 

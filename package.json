@@ -11,9 +11,11 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "chromadb": "^3.4.0",
+    "@chroma-core/default-embed": "^0.1.9",
+    "chromadb": "^3.4.2",
     "dotenv": "^17.4.0",
     "mysql2": "^3.20.0",
-    "ollama": "^0.6.3"
+    "ollama": "^0.6.3",
+    "xlsx": "^0.18.5"
   }
 }

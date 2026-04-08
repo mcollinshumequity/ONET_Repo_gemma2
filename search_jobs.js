@@ -1,34 +1,72 @@
 const { ChromaClient } = require('chromadb');
-const { Ollama } = require('ollama'); // Changed for consistency
 
-async function search() {
-    // Matches your Docker setup
-    const client = new ChromaClient({ host: "127.0.0.1", port: 8001 });
-    const ollama = new Ollama({ host: 'http://127.0.0.1:11434' });
-
-    const collection = await client.getCollection({
-        name: "onet_occupations"
+async function fetchEmbed(model, text) {
+    const res = await fetch("http://127.0.0.1:11434/api/embeddings", {
+        method: "POST",
+        body: JSON.stringify({ model: model, prompt: text })
     });
-
-    const query = "I like arguing with people in a courtroom";
-    console.log(`🔎 Searching for: "${query}"...\n`);
-
-    // 1. Vectorize the search query exactly like we did the summaries
-    const queryEmbed = await ollama.embeddings({
-        model: 'nomic-embed-text:latest', // Added :latest
-        prompt: query
-    });
-
-    // 2. The "Mathematical Comparison"
-    const results = await collection.query({
-        queryEmbeddings: [queryEmbed.embedding],
-        nResults: 3
-    });
-
-    console.log("--- 🔍 Top Semantic Matches ---");
-    results.metadatas[0].forEach((meta, i) => {
-        console.log(`${i + 1}. ${meta.title}`);
-    });
+    const json = await res.json();
+    return json.embedding;
 }
 
-search();
+async function curateCareerPath() {
+    const client = new ChromaClient({ host: "localhost", port: 8001 });
+    const jobQuery = "15-1252.00"; // Chief Executive
+    console.log(`🛠️ Curating modern skills for: ${jobQuery}...\n`);
+
+    try {
+        const onetColl = await client.getOrCreateCollection({ name: "onet_occupations", embeddingFunction: null });
+        const kaggleColl = await client.getOrCreateCollection({ name: "specialized_jobs", embeddingFunction: null });
+
+        // 1. Get official data specifically by ID
+        const rawOnet = await onetColl.get({ ids: [jobQuery] });
+        const onetText = rawOnet.documents[0] || "No O*NET data found.";
+        const jobTitle = rawOnet.metadatas[0]?.title || jobQuery;
+
+        console.log(`📍 Found Official Title: ${jobTitle}`);
+
+        // 2. Search Kaggle using TITLE instead of CODE for better relevance
+        // Add "search_query: " to the jobTitle for better accuracy
+        const gemmaEmbed = await fetchEmbed("nomic-embed-text", `search_query: ${jobTitle}`);
+        const kaggleData = await kaggleColl.query({
+            queryEmbeddings: [gemmaEmbed],
+            nResults: 5,
+            where: { "source": "kaggle" }
+        });
+
+        console.log("🔍 Top Kaggle Match:", kaggleData.documents[0][0]?.substring(0, 100) + "...");
+
+        // 3. ENHANCED PROMPT (Telling Gemma exactly who we are talking about)
+        const prompt = `
+            ROLE: ${jobTitle} (O*NET Code: ${jobQuery})
+            
+            OFFICIAL O*NET TASKS/SKILLS:
+            ${onetText}
+
+            CURRENT MARKET JOB DESCRIPTIONS (May contain related but different roles):
+            ${kaggleData.documents[0].join("\n")}
+
+            TASK: 
+            Compare the official O*NET standards for ${jobTitle} against the provided market data.
+            1. Which O*NET skills are still vital for a ${jobTitle}?
+            2. Identify skills in the market data that are "Modern Gaps" for a ${jobTitle} (e.g. AI tools, specific software).
+            3. Ignore market data that is clearly for a different profession (like nursing or medical) if it doesn't apply to ${jobTitle}.
+            4. Create a Top 5 Priority Learning List specifically for a ${jobTitle}.
+        `;
+
+        const response = await fetch("http://127.0.0.1:11434/api/generate", {
+            method: "POST",
+            body: JSON.stringify({ model: "gemma2:2b", prompt: prompt, stream: false })
+        });
+
+        const result = await response.json();
+        console.log("\n--- 🎯 Modernized Skill Roadmap ---");
+        console.log(result.response);
+
+    } catch (error) {
+        console.error("❌ Process Error:", error);
+    }
+    process.exit(0);
+}
+
+curateCareerPath();
