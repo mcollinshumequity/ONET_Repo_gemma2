@@ -37,22 +37,22 @@ async function curateCareerPath() {
         console.log("🔍 Top Kaggle Match:", kaggleData.documents[0][0]?.substring(0, 100) + "...");
 
         // 3. ENHANCED PROMPT (Telling Gemma exactly who we are talking about)
+        // PROMPT FOR SKILLROOT VERIFICATION
         const prompt = `
-            ROLE: ${jobTitle} (O*NET Code: ${jobQuery})
-            
-            OFFICIAL O*NET TASKS/SKILLS:
-            ${onetText}
+    ACT AS: A Skills-First Verification Engine.
+    
+    CRITICAL WORK TASK (O*NET):
+    ${selectedTaskFromDB}
 
-            CURRENT MARKET JOB DESCRIPTIONS (May contain related but different roles):
-            ${kaggleData.documents[0].join("\n")}
+    WORKER EVIDENCE / PERFORMANCE RECORD:
+    ${workerSubmission}
 
-            TASK: 
-            Compare the official O*NET standards for ${jobTitle} against the provided market data.
-            1. Which O*NET skills are still vital for a ${jobTitle}?
-            2. Identify skills in the market data that are "Modern Gaps" for a ${jobTitle} (e.g. AI tools, specific software).
-            3. Ignore market data that is clearly for a different profession (like nursing or medical) if it doesn't apply to ${jobTitle}.
-            4. Create a Top 5 Priority Learning List specifically for a ${jobTitle}.
-        `;
+    TASK:
+    1. Determine the 'Competence Alignment Score' (0-100%).
+    2. Identify specific evidence markers that prove the worker can perform this task.
+    3. List "Gaps": What is missing from the worker's evidence to satisfy this O*NET task?
+    4. Generate an 'Auditable Competence Record' summary.
+`;
 
         const response = await fetch("http://127.0.0.1:11434/api/generate", {
             method: "POST",
