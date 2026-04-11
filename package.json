@@ -4,6 +4,13 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "docker:up": "docker-compose -f docker-compose-2source.yml up -d",
+    "docker:down": "docker-compose -f docker-compose-2source.yml down",
+    "docker:logs": "docker-compose -f docker-compose-2source.yml logs -f",
+    "sync:onet": "node load_vectors.js",
+    "sync:kaggle": "node load_kaggle.js",
+    "audit:curate": "node curate_role.js",
+    "audit:search": "node search_jobs.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

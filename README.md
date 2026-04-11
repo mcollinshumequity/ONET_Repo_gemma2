@@ -70,15 +70,22 @@ The auditor is designed for **zero-latency action**. It does not engage in conve
 
 ## 🛠️ Getting Started
 
-1.  **Initialize Environment**:
-    ```bash
-    docker-compose -f docker-compose-2source.yml up -d
-    ```
-2.  **Load Data**:
-    Run the sync scripts to populate your vector database:
-    ```bash
-    node load_vectors.js
-    node load_kaggle.js
-    ```
-3.  **Access WebUI**:
-    Open `http://localhost:3000` to interact with the **SkillROOT-Auditor**.
+I have provided helper scripts and `npm` scripts to simplify managing the stack:
+
+### Docker Management
+| Action | PowerShell Script | NPM Command |
+| :--- | :--- | :--- |
+| **Start Stack** | `.\up.ps1` | `npm run docker:up` |
+| **View Logs** | `.\logs.ps1` | `npm run docker:logs` |
+| **Stop Stack** | `.\down.ps1` | `npm run docker:down` |
+
+### Data Synchronization & Auditing
+Once the services are running, you can populate the database and run audits:
+
+*   **Load O*NET Data**: `npm run sync:onet`
+*   **Load Kaggle Data**: `npm run sync:kaggle`
+*   **Run Role Curation**: `npm run audit:curate`
+*   **Search Jobs**: `npm run audit:search`
+
+### Access WebUI
+Open `http://localhost:3000` to interact with the **SkillROOT-Auditor**.
