@@ -116,3 +116,4 @@ The system is optimized for performance by using **`gemma2:2b`** for ETL summari
 
 ### Access WebUI
 Open `http://localhost:3000` to interact with the **SkillROOT-Auditor**.
+# reverseROOTy
