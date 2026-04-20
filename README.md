@@ -84,8 +84,35 @@ Once the services are running, you can populate the database and run audits:
 
 *   **Load O*NET Data**: `npm run sync:onet`
 *   **Load Kaggle Data**: `npm run sync:kaggle`
+*   **Aerospace Curation**: `npm run sync:aerospace`
 *   **Run Role Curation**: `npm run audit:curate`
 *   **Search Jobs**: `npm run audit:search`
+
+## 🧠 Lessons Learned & Troubleshooting
+
+Based on the development history (documented in `Gemini chat.txt`), here are key insights for maintaining the RAG pipeline:
+
+### 1. ID-Based "Surgical" Retrieval
+Earlier versions suffered from hallucinations because the vector database was performing "best guess" semantic searches. 
+*   **The Fix**: We now use the **O*NET SOC Code** (e.g., `15-1252.00`) as the primary `id` in ChromaDB.
+*   **Result**: Calling a specific ID returns the exact occupational standard with 100% precision.
+
+### 2. Embedding Intelligence
+We use the **Nomic Embed Text** model with specific prefixes:
+*   **Storage**: Data is stored with the `search_document:` prefix.
+*   **Query**: Searches are executed with the `search_query:` prefix.
+*   This significantly improves the relevance of the retrieved data.
+
+### 3. SOC Code Evolution
+Be aware that O*NET codes consolidate over time. For example:
+*   **Old**: `15-1132.00` (Software Developers, Applications)
+*   **Modern (2026)**: `15-1252.00` (Software Developers)
+*   If a search returns `undefined`, check `check_db.js` to see the actual IDs present in your database.
+
+### 4. RAM Management
+The system is optimized for performance by using **`gemma2:2b`** for ETL summaries and roadmaps. It provides high-quality reasoning while remaining lightweight enough to run alongside MySQL and ChromaDB on a single machine.
+
+---
 
 ### Access WebUI
 Open `http://localhost:3000` to interact with the **SkillROOT-Auditor**.
